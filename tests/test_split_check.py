@@ -996,3 +996,11 @@ def test_cli_numeric_normalization_json(tmp_path, left, right, expected):
 )
 def test_normalize_feature_extreme_exponents(value, expected):
     assert normalize_feature(value) == expected
+
+
+@pytest.mark.parametrize("stamp", ["0001-01-01T00:00:00+01:00", "9999-12-31T23:59:59-01:00"])
+def test_timestamp_outside_utc_range_reports_csv_location(tmp_path, stamp):
+    train = write_csv(tmp_path / "train.csv", [("A", stamp)], header=("id", "time"))
+    test = write_csv(tmp_path / "test.csv", [("B", "2026-01-01")], header=("id", "time"))
+    with pytest.raises(ValueError, match=r"train\.csv: unreadable timestamp .* at line 2"):
+        check_split(train, test, "id", time_column="time")

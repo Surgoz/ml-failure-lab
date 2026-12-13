@@ -16,12 +16,12 @@ def parse_timestamp(path: Path, line: int, value: str) -> datetime:
             moment = datetime.strptime(text, "%Y-%m-%d")
         else:
             moment = datetime.fromisoformat(text.replace("Z", "+00:00"))
-    except ValueError:
+        if moment.tzinfo is None:
+            moment = moment.replace(tzinfo=UTC)
+        # Report every instant in UTC so two offsets cannot look like a tie.
+        return moment.astimezone(UTC)
+    except (ValueError, OverflowError):
         raise ValueError(f"{path.name}: unreadable timestamp {text!r} at line {line}.") from None
-    if moment.tzinfo is None:
-        moment = moment.replace(tzinfo=UTC)
-    # Report every instant in UTC so two offsets cannot look like a tie.
-    return moment.astimezone(UTC)
 
 
 def normalize_feature(value: str) -> str:
