@@ -1,5 +1,6 @@
 from ml_failure_lab.cases import (
     different_comparison_records,
+    duplicate_records_split,
     feature_selection,
     fold_local_scaling,
     future_period_split,
@@ -32,6 +33,7 @@ CASES = {
     "minority-recall": minority_recall,
     "subgroup-reporting": subgroup_reporting,
     "source-image-split": source_image_split,
+    "duplicate-records-split": duplicate_records_split,
     "different-comparison-records": different_comparison_records,
     "resampled-test-population": resampled_test_population,
     "unequal-batch-metrics": unequal_batch_metrics,

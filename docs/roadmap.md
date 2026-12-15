@@ -1,12 +1,11 @@
 # Roadmap
 
-The collection has 22 runnable cases, listed in the [README](https://github.com/sricharanreddycheruku/ml-failure-lab/blob/main/README.md#available-cases). The goal is still a small set that learners can run and contributors can review without heavyweight setup.
+The collection has 23 runnable cases, listed in the [README](https://github.com/sricharanreddycheruku/ml-failure-lab/blob/main/README.md#available-cases). The goal is still a small set that learners can run and contributors can review without heavyweight setup.
 
 ## Cases not yet implemented
 
 | Proposed case | Requirement to expose |
 |---|---|
-| Exact duplicates across a split | A test of genuinely new records cannot contain the same canonical record in training |
 | Categorical encoding mismatch | Learned category columns must mean the same thing during training and prediction |
 | Independent shuffling of features and labels | Feature rows and their labels must retain the same identity |
 
