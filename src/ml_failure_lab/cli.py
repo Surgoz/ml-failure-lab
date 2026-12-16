@@ -40,7 +40,7 @@ def main(argv: list[str] | None = None) -> int:
     split_parser.add_argument(
         "--normalize-features",
         action="store_true",
-        help="Match feature rows after trimming, collapsing whitespace and ignoring case",
+        help="Match feature rows by normalized text and equivalent finite numeric values",
     )
     split_parser.add_argument("--json", action="store_true")
     run_parser = commands.add_parser("run", help="Compare the incorrect and corrected approaches")
