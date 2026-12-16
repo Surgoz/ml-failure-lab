@@ -140,10 +140,18 @@ def check_split(
             "earliest_test": earliest_test.isoformat(),
             "overlapping": latest_train >= earliest_test,
         }
+    label_distribution = None
     if label_column is not None:
         train_classes = set(train_labels)
         test_classes = set(test_labels)
         missing_somewhere = sorted(train_classes ^ test_classes)
+        label_distribution = {
+            "column": label_column,
+            "train_counts": dict(sorted(train_labels.items())),
+            "test_counts": dict(sorted(test_labels.items())),
+            "missing_in_test": sorted(train_classes - test_classes),
+            "missing_in_train": sorted(test_classes - train_classes),
+        }
     else:
         missing_somewhere = []
     requirements = [
@@ -172,6 +180,7 @@ def check_split(
         "affected_test_rows": sum(test_id_counts[identifier] for identifier in shared),
         "exact_feature_overlap": feature_overlap,
         "time_order": time_order,
+        "label_distribution": label_distribution,
         "requirement": " and ".join(requirements) or "inspect only",
         "status": ("FAIL" if failed else "PASS") if requirements else "INFO",
         "limitation": (
@@ -182,14 +191,4 @@ def check_split(
             "Disjoint IDs do not rule out other leakage or prove model quality."
         ),
     }
-    if label_column is not None:
-        train_classes = set(train_labels)
-        test_classes = set(test_labels)
-        report["label_distribution"] = {
-            "column": label_column,
-            "train_counts": dict(sorted(train_labels.items())),
-            "test_counts": dict(sorted(test_labels.items())),
-            "missing_in_test": sorted(train_classes - test_classes),
-            "missing_in_train": sorted(test_classes - train_classes),
-        }
     return report
