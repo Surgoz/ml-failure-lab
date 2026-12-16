@@ -43,6 +43,23 @@ With `--time-column`, training times must all be earlier than test times. Overla
 
 Matching feature values are informational by default. Two independent records can have identical measurements, so their presence is not proof of leakage. Conversely, changed or augmented versions can have different values while sharing a source. ID quality matters.
 
+## After a FAIL
+
+Each failure needs a different fix. Change the split, not the check, and run the same command again.
+
+- **Shared IDs** (`Shared IDs: 12`): the same source is in both files. Split again by the ID, so that all of a source's records go to one side (for example a grouped split on `source_id`), then rerun with `--require-new-ids`.
+- **Shared feature rows** (`Exact shared feature rows: 1`): look at `Example shared feature rows` and decide whether they are real copies of one record or independent records that happen to match. Remove real copies, or put the records that belong together in one split. Coincidences can stay; without `--require-new-features` they don't fail the run.
+- **Time overlap** (`Time order: training rows are not all earlier than test rows`): choose one cutoff date, put every row before it in the training file and every row from it onwards in the test file, then rerun with the same `--time-column`.
+
+With the supplied files, `test-overlap.csv` fails because `person-01` and its `12,3` row are also in `train.csv`. `test-new-sources.csv` keeps `person-01` out of the test file, and the same check exits 0:
+
+```text
+python -m ml_failure_lab check-split examples/split-check/train.csv examples/split-check/test-overlap.csv --id-column source_id --features measurement_a measurement_b --require-new-ids
+python -m ml_failure_lab check-split examples/split-check/train.csv examples/split-check/test-new-sources.csv --id-column source_id --features measurement_a measurement_b --require-new-ids
+```
+
+A `PASS` only means that the requirements named in the report hold. It does not show that the evaluation as a whole is sound; see [Limits](#limits).
+
 ## Limits
 
 This checks only identifiers and feature values in the columns you select. `1` and `1.0` match only with `--normalize-features`. It does not check approximate duplicates, whether labels were available at prediction time, fitted preprocessing, model selection or whether IDs were assigned correctly. Passing the selected ID requirement does not certify the whole evaluation.
