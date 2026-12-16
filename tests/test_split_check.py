@@ -5,7 +5,7 @@ import sys
 
 import pytest
 
-from ml_failure_lab.split_check import check_split
+from ml_failure_lab.split_check import check_split, normalize_feature
 
 
 def write_csv(path, rows, header=("source_id", "feature")):
@@ -904,8 +904,16 @@ def test_cli_reports_shared_feature_examples_in_json_and_text(
     [
         ("1", "1.0", 1),
         ("100", "100.0", 1),
+        ("1e309", "10e308", 1),
+        ("1e999999999", "10e999999998", 1),
+        ("1e-999999999", "10e-1000000000", 1),
+        ("1e999999999", "2e999999999", 0),
         ("0.50", "0.5", 1),
         ("1a", "1", 0),
+        ("1__0", "10", 0),
+        ("_10", "10", 0),
+        ("10_", "10", 0),
+        ("1_0", "10", 1),
         ("0.5", "0.50001", 0),
         ("-0.00", "0", 1),
         ("1e2", "100.00", 1),
@@ -928,7 +936,15 @@ def test_numeric_feature_normalization(tmp_path, left, right, expected):
 
 
 @pytest.mark.parametrize(
-    "left,right,expected", [("1.00", "1", "1"), ("100", "100.0", "100"), ("10", "10.0", "10")]
+    "left,right,expected",
+    [
+        ("1.00", "1", "1"),
+        ("100", "100.0", "100"),
+        ("10", "10.0", "10"),
+        ("1e309", "10e308", "1" + "0" * 309),
+        ("1e999999999", "10e999999998", "1E+999999999"),
+        ("1e-999999999", "10e-1000000000", "1E-999999999"),
+    ],
 )
 def test_cli_numeric_normalization_json(tmp_path, left, right, expected):
     train = write_csv(tmp_path / "train.csv", [("A", left)])
@@ -958,3 +974,25 @@ def test_cli_numeric_normalization_json(tmp_path, left, right, expected):
     )
     assert text_result.returncode == 0, text_result.stderr
     assert f"Example shared feature rows: {json.dumps([[expected]])}" in text_result.stdout
+
+
+@pytest.mark.parametrize(
+    "value,expected",
+    [
+        ("1e309", "1" + "0" * 309),
+        ("1e1000", "1" + "0" * 1000),
+        ("1e1001", "1E+1001"),
+        ("1e-1000", "0." + "0" * 999 + "1"),
+        ("1e-1001", "1E-1001"),
+        ("1e999999999", "1E+999999999"),
+        ("10e999999998", "1E+999999999"),
+        ("1e-999999999", "1E-999999999"),
+        ("10e-1000000000", "1E-999999999"),
+        ("-2.50e999999999", "-2.5E+999999999"),
+        ("0e999999999", "0"),
+        ("NaN", "nan"),
+        ("INF", "inf"),
+    ],
+)
+def test_normalize_feature_extreme_exponents(value, expected):
+    assert normalize_feature(value) == expected

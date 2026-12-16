@@ -1,10 +1,10 @@
 """Inspect declared identifiers and exact feature rows across two CSV files."""
 
 import csv
+import re
 from collections import Counter
 from datetime import UTC, datetime
 from decimal import Decimal, InvalidOperation
-from math import isfinite
 from pathlib import Path
 
 
@@ -27,11 +27,14 @@ def parse_timestamp(path: Path, line: int, value: str) -> datetime:
 def normalize_feature(value: str) -> str:
     """Normalize whitespace, case and equivalent finite decimal feature values."""
     text = " ".join(value.split()).casefold()
+    # Decimal accepts misplaced underscores that float previously rejected.
+    if re.search(r"(?<!\d)_|_(?!\d)", text):
+        return text
     try:
-        if not isfinite(float(text)):
-            return text
         number = Decimal(text)
-    except (ValueError, InvalidOperation):
+    except InvalidOperation:
+        return text
+    if not number.is_finite():
         return text
     if number.is_zero():
         return "0"
@@ -41,6 +44,12 @@ def normalize_feature(value: str) -> str:
     while digits[end - 1] == 0:
         end -= 1
         exponent += 1
+    # Bound zero padding from extreme exponents while preserving all significant digits.
+    # Use canonical scientific notation without expanding the exponent into zeros.
+    if abs(number.adjusted()) > 1000 or exponent < -1000:
+        coefficient = "".join(map(str, digits[:end]))
+        mantissa = coefficient[0] + ("." + coefficient[1:] if end > 1 else "")
+        return ("-" if sign else "") + mantissa + f"E{number.adjusted():+d}"
     return format(Decimal((sign, digits[:end], exponent)), "f")
 
 
