@@ -436,7 +436,14 @@ def test_label_column_is_distinct_from_ids_features_and_time(tmp_path):
         check_split(path, path, "source_id", time_column="observed_at", label_column="observed_at")
 
 
-def test_cli_label_distribution_is_json_and_legacy_report_is_unchanged(tmp_path):
+def test_without_a_label_column_the_report_carries_null_label_distribution(tmp_path):
+    path = write_csv(tmp_path / "data.csv", [("A", "1")])
+    report = check_split(path, path, "source_id")
+    assert "label_distribution" in report
+    assert report["label_distribution"] is None
+
+
+def test_cli_label_distribution_is_json_and_null_without_label_column(tmp_path):
     header = ("source_id", "feature", "label")
     train = write_csv(
         tmp_path / "train.csv", [("a", "1", "common"), ("b", "2", "rare")], header=header
@@ -451,22 +458,39 @@ def test_cli_label_distribution_is_json_and_legacy_report_is_unchanged(tmp_path)
         str(test),
         "--id-column",
         "source_id",
-        "--json",
     ]
 
-    legacy = subprocess.run(base_args, text=True, capture_output=True, check=False)
-    with_labels = subprocess.run(
-        [*base_args, "--label-column", "label"], text=True, capture_output=True, check=False
+    without_labels = subprocess.run(
+        [*base_args, "--json"], text=True, capture_output=True, check=False
     )
+    with_labels = subprocess.run(
+        [*base_args, "--label-column", "label", "--json"],
+        text=True,
+        capture_output=True,
+        check=False,
+    )
+    text_without_labels = subprocess.run(base_args, text=True, capture_output=True, check=False)
 
-    assert legacy.returncode == 0 and with_labels.returncode == 0
-    legacy_report = json.loads(legacy.stdout)
-    label_report = json.loads(with_labels.stdout)
-    assert "label_distribution" not in legacy_report
-    assert {
-        key: value for key, value in label_report.items() if key != "label_distribution"
-    } == legacy_report
-    assert label_report["label_distribution"]["missing_in_test"] == ["rare"]
+    assert without_labels.returncode == 0
+    assert with_labels.returncode == 0
+    assert text_without_labels.returncode == 0
+    report_without = json.loads(without_labels.stdout)
+    report_with = json.loads(with_labels.stdout)
+    assert "label_distribution" in report_without
+    assert report_without["label_distribution"] is None
+    assert {key: value for key, value in report_with.items() if key != "label_distribution"} == {
+        key: value for key, value in report_without.items() if key != "label_distribution"
+    }
+    assert report_with["label_distribution"] == {
+        "column": "label",
+        "train_counts": {"common": 1, "rare": 1},
+        "test_counts": {"common": 1},
+        "missing_in_test": ["rare"],
+        "missing_in_train": [],
+    }
+    assert "Label column:" not in text_without_labels.stdout
+    assert "class counts:" not in text_without_labels.stdout
+    assert "Classes missing" not in text_without_labels.stdout
 
 
 def test_require_all_classes_fails_when_a_class_is_missing_from_test(tmp_path):
