@@ -918,6 +918,8 @@ def test_cli_numeric_normalization_json(tmp_path):
         "feature",
         "--json",
     ]
-    result = subprocess.run([*args, "--normalize-features"], capture_output=True, text=True, check=False)
+    result = subprocess.run(
+        [*args, "--normalize-features"], capture_output=True, text=True, check=False
+    )
     assert result.returncode == 0, result.stderr
     assert json.loads(result.stdout)["exact_feature_overlap"]["examples"] == [["1"]]
