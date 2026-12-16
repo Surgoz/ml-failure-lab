@@ -1,6 +1,7 @@
 """Inspect declared identifiers and exact feature rows across two CSV files."""
 
 import csv
+import re
 from collections import Counter
 from datetime import UTC, datetime
 from decimal import Decimal, InvalidOperation
@@ -26,6 +27,9 @@ def parse_timestamp(path: Path, line: int, value: str) -> datetime:
 def normalize_feature(value: str) -> str:
     """Normalize whitespace, case and equivalent finite decimal feature values."""
     text = " ".join(value.split()).casefold()
+    # Decimal accepts misplaced underscores that float previously rejected.
+    if re.search(r"(?<!\d)_|_(?!\d)", text):
+        return text
     try:
         number = Decimal(text)
     except InvalidOperation:
