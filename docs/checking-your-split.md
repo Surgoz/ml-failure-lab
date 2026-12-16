@@ -60,6 +60,44 @@ python -m ml_failure_lab check-split examples/split-check/train.csv examples/spl
 
 A `PASS` only means that the requirements named in the report hold. It does not show that the evaluation as a whole is sound; see [Limits](#limits).
 
+## Use it in CI
+
+Most people who need this check regenerate their train and test files on every data refresh. A step in the pipeline turns a leaky split into a failed build instead of a command someone has to remember to run.
+
+```yaml
+      - name: Install ml-failure-lab
+        run: python -m pip install ml-failure-lab
+
+      - name: Check the split
+        run: |
+          status=0
+          python -m ml_failure_lab check-split train.csv test.csv \
+            --id-column source_id --require-new-ids --json \
+            > split-report.json 2> split-error.txt || status=$?
+          if [ "$status" -eq 1 ]; then
+            echo "::error::train.csv and test.csv share source IDs; see split-report.json"
+            exit 1
+          fi
+          if [ "$status" -eq 2 ]; then
+            echo "::error::check-split could not read the files, so the split was not checked"
+            cat split-error.txt
+            exit 2
+          fi
+
+      - name: Keep the report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: split-check
+          path: |
+            split-report.json
+            split-error.txt
+```
+
+Exit code 1 means the files parsed and a named requirement failed, so the build should stop and someone should look at the split. Exit code 2 means the files themselves could not be checked, because one is empty, a column is missing or a checked value is blank, and the split was never evaluated. Keeping the two apart matters in a pipeline: a red job from a truncated download should not read as a leak, and a leak should not disappear into a catch-all branch.
+
+The report goes to stdout, which is why the step redirects it, and a failure message goes to stderr. Uploading both as an artifact means the shared IDs, the shared feature-row counts and the class coverage survive the failed run.
+
 ## Limits
 
 This checks only identifiers and feature values in the columns you select. `1` and `1.0` match only with `--normalize-features`. It does not check approximate duplicates, whether labels were available at prediction time, fitted preprocessing, model selection or whether IDs were assigned correctly. Passing the selected ID requirement does not certify the whole evaluation.
