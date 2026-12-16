@@ -3,6 +3,8 @@
 import csv
 from collections import Counter
 from datetime import UTC, datetime
+from decimal import Decimal, InvalidOperation
+from math import isfinite
 from pathlib import Path
 
 
@@ -23,8 +25,23 @@ def parse_timestamp(path: Path, line: int, value: str) -> datetime:
 
 
 def normalize_feature(value: str) -> str:
-    """Trim, collapse inner whitespace and casefold a feature value."""
-    return " ".join(value.split()).casefold()
+    """Normalize whitespace, case and equivalent finite decimal feature values."""
+    text = " ".join(value.split()).casefold()
+    try:
+        if not isfinite(float(text)):
+            return text
+        number = Decimal(text)
+    except (ValueError, InvalidOperation):
+        return text
+    if number.is_zero():
+        return "0"
+    # Strip insignificant zeros without rounding under the decimal context.
+    sign, digits, exponent = number.as_tuple()
+    end = len(digits)
+    while digits[end - 1] == 0:
+        end -= 1
+        exponent += 1
+    return format(Decimal((sign, digits[:end], exponent)), "f")
 
 
 def read_rows(

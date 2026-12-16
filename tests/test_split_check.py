@@ -897,3 +897,64 @@ def test_cli_reports_shared_feature_examples_in_json_and_text(
     assert matching == (
         [f"Example shared feature rows: {json.dumps(expected)}"] if expected else []
     )
+
+
+@pytest.mark.parametrize(
+    "left,right,expected",
+    [
+        ("1", "1.0", 1),
+        ("100", "100.0", 1),
+        ("0.50", "0.5", 1),
+        ("1a", "1", 0),
+        ("0.5", "0.50001", 0),
+        ("-0.00", "0", 1),
+        ("1e2", "100.00", 1),
+        ("NaN", "1", 0),
+        ("inf", "Infinity", 0),
+        ("123456789012345678901234567890", "123456789012345678901234567891", 0),
+    ],
+)
+def test_numeric_feature_normalization(tmp_path, left, right, expected):
+    train = write_csv(tmp_path / "train.csv", [("1", left, "1")], ("id", "feature", "label"))
+    test = write_csv(tmp_path / "test.csv", [("1.0", right, "1.0")], ("id", "feature", "label"))
+    exact = check_split(train, test, "id", ["feature"], label_column="label")
+    normalized = check_split(
+        train, test, "id", ["feature"], label_column="label", normalize_features=True
+    )
+    assert exact["exact_feature_overlap"]["distinct_shared_rows"] == 0
+    assert normalized["exact_feature_overlap"]["distinct_shared_rows"] == expected
+    assert normalized["shared_ids"] == 0
+    assert normalized["label_distribution"]["missing_in_test"] == ["1"]
+
+
+@pytest.mark.parametrize(
+    "left,right,expected", [("1.00", "1", "1"), ("100", "100.0", "100"), ("10", "10.0", "10")]
+)
+def test_cli_numeric_normalization_json(tmp_path, left, right, expected):
+    train = write_csv(tmp_path / "train.csv", [("A", left)])
+    test = write_csv(tmp_path / "test.csv", [("B", right)])
+    args = [
+        sys.executable,
+        "-m",
+        "ml_failure_lab",
+        "check-split",
+        str(train),
+        str(test),
+        "--id-column",
+        "source_id",
+        "--features",
+        "feature",
+        "--json",
+    ]
+    result = subprocess.run(
+        [*args, "--normalize-features"], capture_output=True, text=True, check=False
+    )
+    assert result.returncode == 0, result.stderr
+    overlap = json.loads(result.stdout)["exact_feature_overlap"]
+    assert overlap["distinct_shared_rows"] == 1
+    assert overlap["examples"] == [[expected]]
+    text_result = subprocess.run(
+        [*args[:-1], "--normalize-features"], capture_output=True, text=True, check=False
+    )
+    assert text_result.returncode == 0, text_result.stderr
+    assert f"Example shared feature rows: {json.dumps([[expected]])}" in text_result.stdout
