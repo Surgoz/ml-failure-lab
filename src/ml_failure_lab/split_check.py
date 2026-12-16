@@ -41,7 +41,7 @@ def normalize_feature(value: str) -> str:
     while digits[end - 1] == 0:
         end -= 1
         exponent += 1
-    return str(Decimal((sign, digits[:end], exponent)))
+    return format(Decimal((sign, digits[:end], exponent)), "f")
 
 
 def read_rows(
