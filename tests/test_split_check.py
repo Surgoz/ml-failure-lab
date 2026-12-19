@@ -23,9 +23,11 @@ def test_shared_ids_are_informational_unless_new_ids_are_required(tmp_path):
     assert report["status"] == "INFO"
     assert report["shared_ids"] == 1
     assert report["affected_test_rows"] == 2
+    assert report["affected_test_fraction"] == 1.0
     assert report["exact_feature_overlap"] == {
         "distinct_shared_rows": 1,
         "affected_test_rows": 2,
+        "affected_test_fraction": 1.0,
         "matching_train_test_pairs": 2,
         "examples": [["1"]],
     }
@@ -83,6 +85,14 @@ def test_invalid_input_is_not_reported_as_clean(tmp_path, contents, match):
         check_split(train, test, "source_id", ["feature"])
 
 
+@pytest.mark.parametrize("features", [None, ["feature"]])
+def test_empty_test_split_is_rejected_before_computing_fractions(tmp_path, features):
+    train = write_csv(tmp_path / "train.csv", [("A", "1")])
+    test = write_csv(tmp_path / "test.csv", [])
+    with pytest.raises(ValueError, match="nonempty"):
+        check_split(train, test, "source_id", features)
+
+
 @pytest.mark.parametrize("features", [["feature", "feature"], ["source_id"]])
 def test_feature_selection_excludes_ids_and_duplicate_columns(tmp_path, features):
     path = write_csv(tmp_path / "data.csv", [("A", "1")])
@@ -113,7 +123,36 @@ def test_cli_returns_policy_exit_code_and_machine_readable_report(
         args.append("--require-new-ids")
     result = subprocess.run(args, text=True, capture_output=True, check=False)
     assert result.returncode == expected, result.stderr
-    assert json.loads(result.stdout)["shared_ids"] == int(same_id)
+    report = json.loads(result.stdout)
+    assert report["shared_ids"] == int(same_id)
+    assert report["affected_test_fraction"] == float(same_id)
+    assert report["exact_feature_overlap"] is None
+
+
+def test_cli_reports_each_overlap_as_a_share_of_all_test_rows(tmp_path):
+    train = write_csv(tmp_path / "train.csv", [("A", "red"), ("A", "red")])
+    test = write_csv(tmp_path / "test.csv", [("A", "blue"), ("A", "green"), ("B", "red")])
+    args = [
+        sys.executable,
+        "-m",
+        "ml_failure_lab",
+        "check-split",
+        str(train),
+        str(test),
+        "--id-column",
+        "source_id",
+        "--features",
+        "feature",
+    ]
+
+    result = subprocess.run(args, text=True, capture_output=True, check=True)
+    assert "Test rows with shared IDs: 2 (66.7%)" in result.stdout.splitlines()
+    assert "Test rows with matching features: 1 (33.3%)" in result.stdout.splitlines()
+
+    result = subprocess.run([*args, "--json"], text=True, capture_output=True, check=True)
+    report = json.loads(result.stdout)
+    assert report["affected_test_fraction"] == pytest.approx(2 / 3)
+    assert report["exact_feature_overlap"]["affected_test_fraction"] == pytest.approx(1 / 3)
 
 
 @pytest.mark.parametrize(
@@ -254,9 +293,11 @@ def test_two_feature_columns_are_compared_as_complete_rows(tmp_path):
     report = check_split(train, test, "source_id", ["color", "size"])
 
     assert report["shared_ids"] == 0
+    assert report["affected_test_fraction"] == 0.0
     assert report["exact_feature_overlap"] == {
         "distinct_shared_rows": 0,
         "affected_test_rows": 0,
+        "affected_test_fraction": 0.0,
         "matching_train_test_pairs": 0,
         "examples": [],
     }
@@ -289,6 +330,7 @@ def test_repeated_complete_feature_rows_are_counted(tmp_path):
     assert report["exact_feature_overlap"] == {
         "distinct_shared_rows": 1,
         "affected_test_rows": 2,
+        "affected_test_fraction": 2 / 3,
         "matching_train_test_pairs": 4,
         "examples": [["red", "small"]],
     }
@@ -310,9 +352,11 @@ def test_streamed_counts_preserve_repeated_ids_and_feature_rows_on_both_sides(tm
     assert report["test_rows"] == 3
     assert report["shared_ids"] == 1
     assert report["affected_test_rows"] == 1
+    assert report["affected_test_fraction"] == pytest.approx(1 / 3)
     assert report["exact_feature_overlap"] == {
         "distinct_shared_rows": 2,
         "affected_test_rows": 3,
+        "affected_test_fraction": 1.0,
         "matching_train_test_pairs": 5,
         "examples": [["blue"], ["red"]],
     }
@@ -771,6 +815,7 @@ def test_normalize_features_matches_rows_that_differ_only_by_case_and_spacing(tm
     assert normalized["exact_feature_overlap"] == {
         "distinct_shared_rows": 1,
         "affected_test_rows": 1,
+        "affected_test_fraction": 1.0,
         "matching_train_test_pairs": 1,
         "examples": [["alice smith", "nyc"]],
     }
