@@ -1,0 +1,5 @@
+source_id,measurement_a,label,recorded_at
+device-01,12,common,2026-01-01
+device-02,14,rare,2026-01-02
+device-03,16,common,2026-01-03
+device-04,18,common,2026-01-04
