@@ -33,6 +33,42 @@ Example shared feature rows: [["12", "3"]]
 
 The second exits 0 because the declared source IDs are disjoint (with `"shared_id_examples": []` in JSON and no `Example shared IDs:` line in text output). These are original synthetic CSV files, not measurements from a deployed model.
 
+## Check class coverage and time order
+
+The synthetic labeled files use different devices in each split. Run these commands from the repository root. Both exit 1, for different reasons.
+
+```text
+python -m ml_failure_lab check-split examples/split-check/labeled-train.csv examples/split-check/labeled-test.csv --id-column source_id --label-column label --require-all-classes
+```
+
+The class report includes these lines:
+
+```text
+Training class counts:
+  "common": 3
+  "rare": 1
+Test class counts:
+  "common": 2
+Classes missing from test: ["rare"]
+Classes missing from training: []
+```
+
+`Classes missing from test` lists labels seen only in training. There are no test examples of `rare` to evaluate, so `--require-all-classes` fails.
+
+```text
+python -m ml_failure_lab check-split examples/split-check/labeled-train.csv examples/split-check/labeled-test.csv --id-column source_id --time-column recorded_at
+```
+
+The time report includes these lines:
+
+```text
+Latest training time: 2026-01-04T00:00:00+00:00
+Earliest test time: 2026-01-03T00:00:00+00:00
+Time order: training rows are not all earlier than test rows
+```
+
+`Time order` checks whether every training record precedes every test record. The test period starts on January 3, while training continues through January 4.
+
 ## Choose the evaluation question
 
 Shared IDs can be appropriate when predicting new observations of known people or devices. With `--require-new-ids`, a shared ID violates the new-source requirement and exits 1. Invalid files exit 2, including empty data, missing columns, blank checked values or malformed records.
