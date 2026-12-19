@@ -18,6 +18,12 @@ Add `--label-column` when you want to inspect class coverage as well. The report
 python -m ml_failure_lab check-split train.csv test.csv --id-column source_id --label-column target --json
 ```
 
+## Read the overlap percentages
+
+The report divides each `affected_test_rows` count by `test_rows`. In JSON, `affected_test_fraction` measures the share of test rows whose ID appears in training. With `--features`, `exact_feature_overlap.affected_test_fraction` measures the share whose selected feature values appear together in a training row.
+
+Each test row counts once per check, even if it matches several training rows. The same row can count toward both percentages. Text output rounds to one decimal place. If two of three test rows share a single ID with training, the command prints `Test rows with shared IDs: 2 (66.7%)`.
+
 ## Try the supplied files
 
 ```text
