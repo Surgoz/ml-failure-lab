@@ -147,12 +147,15 @@ def check_split(
         test_path, columns, time_column, label_column, normalize_features
     )
     shared = train_ids & test_ids
+    shared_id_rows = sum(test_id_counts[identifier] for identifier in shared)
     feature_overlap = None
     if features:
         repeated = train_counts.keys() & test_counts.keys()
+        matching_feature_rows = sum(test_counts[row] for row in repeated)
         feature_overlap = {
             "distinct_shared_rows": len(repeated),
-            "affected_test_rows": sum(test_counts[row] for row in repeated),
+            "affected_test_rows": matching_feature_rows,
+            "affected_test_fraction": matching_feature_rows / test_rows,
             "matching_train_test_pairs": sum(
                 train_counts[row] * test_counts[row] for row in repeated
             ),
@@ -203,7 +206,8 @@ def check_split(
         "test_unique_ids": len(test_ids),
         "shared_ids": len(shared),
         "shared_id_examples": sorted(shared)[:5],
-        "affected_test_rows": sum(test_id_counts[identifier] for identifier in shared),
+        "affected_test_rows": shared_id_rows,
+        "affected_test_fraction": shared_id_rows / test_rows,
         "exact_feature_overlap": feature_overlap,
         "time_order": time_order,
         "label_distribution": label_distribution,

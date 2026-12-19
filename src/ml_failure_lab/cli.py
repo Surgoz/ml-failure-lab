@@ -77,7 +77,10 @@ def main(argv: list[str] | None = None) -> int:
             print(f"Shared IDs: {result['shared_ids']}")
             if result["shared_id_examples"]:
                 print(f"Example shared IDs: {', '.join(result['shared_id_examples'])}")
-            print(f"Test rows with shared IDs: {result['affected_test_rows']}")
+            print(
+                f"Test rows with shared IDs: {result['affected_test_rows']} "
+                f"({result['affected_test_fraction']:.1%})"
+            )
             overlap = result["exact_feature_overlap"]
             if overlap is not None:
                 feature_label = (
@@ -86,7 +89,10 @@ def main(argv: list[str] | None = None) -> int:
                     else "Exact shared feature rows"
                 )
                 print(f"{feature_label}: {overlap['distinct_shared_rows']}")
-                print(f"Test rows with matching features: {overlap['affected_test_rows']}")
+                print(
+                    f"Test rows with matching features: {overlap['affected_test_rows']} "
+                    f"({overlap['affected_test_fraction']:.1%})"
+                )
                 if overlap["examples"]:
                     print(f"Example shared feature rows: {json.dumps(overlap['examples'])}")
             if time_order is not None:
